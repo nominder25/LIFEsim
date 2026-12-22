@@ -102,6 +102,9 @@ def etc(
 
     bus.connect(('inst', 'transm'))
     bus.connect(('inst', 'exo'))
+    bus.add_module(lifesim.PhotonNoiseHEZD(name='hezd'))
+    bus.connect(('inst', 'hezd'))
+    bus.connect(('hezd', 'transm'))
     bus.connect(('inst', 'local'))
     bus.connect(('inst', 'star'))
     bus.connect(('star', 'transm'))
@@ -145,6 +148,8 @@ def etc(
                                         distance_s=sources['star']['distance'],
                                         lat_s=sources['star']['latitude'],
                                         z=sources['exozodi']['z'],
+                                        hezd_excess=sources.get('hezd', {}).get('excess', 0.0),
+                                        hezd_band_um=sources.get('hezd', {}).get('band_um', (1.50, 1.80)),
                                         angsep=sources['planet']['separation'] / sources['star']['distance'],
                                         flux_planet_spectrum=flux_planet_spectrum,
                                         integration_time=60 * 60,
@@ -174,6 +179,8 @@ def etc(
                                         distance_s=sources['star']['distance'],
                                         lat_s=sources['star']['latitude'],
                                         z=sources['exozodi']['z'],
+                                        hezd_excess=sources.get('hezd', {}).get('excess', 0.0),
+                                        hezd_band_um=sources.get('hezd', {}).get('band_um', (1.50, 1.80)),
                                         angsep=sources['planet']['separation'] / sources['star']['distance'],
                                         flux_planet_spectrum=flux_planet_spectrum,
                                         integration_time=integration_time_new,

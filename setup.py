@@ -34,6 +34,7 @@ setup(
               'lifesim.analysis'],
     include_package_data=True,
     package_data={
+    'lifesim': ['data/Gra_81'],
     'lifesim.analysis': ['templates/*'],
     },
     entry_points={

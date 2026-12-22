@@ -28,6 +28,7 @@ class InstrumentModule(Module):
         self.add_socket(s_name='photon_noise_star',
                         s_type=PhotonNoiseStarModule,
                         s_number=5)
+        self.add_socket(s_name='photon_noise_hezd', s_type=PhotonNoiseHEZDModule)
         self.add_socket(s_name='photon_noise_universe',
                         s_type=PhotonNoiseUniverseModule,
                         s_number=5)
@@ -105,6 +106,10 @@ class PhotonNoiseStarModule(Module):
             calculated for the parameters found in `bus.data.single`.
         """
         pass
+
+
+class PhotonNoiseHEZDModule(Module):
+    """Hot-dust background with an independent per-system excess."""
 
 
 class PhotonNoiseUniverseModule(Module):

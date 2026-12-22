@@ -283,6 +283,14 @@ class Instrument(InstrumentModule):
         else:
             raise ValueError('n_cpu option must be >= 1')
 
+    def _hezd_rate(self, index, excess, band_um=(1.50, 1.80)):
+        if excess == 0:
+            return 0.0
+        if self.sockets['photon_noise_hezd']['modules'][0] is None:
+            raise ValueError('Connect PhotonNoiseHEZD to simulate a nonzero hot-dust excess.')
+        return self.run_socket(s_name='photon_noise_hezd', method='noise',
+                               index=index, excess=excess, band_um=band_um)
+
     def get_snr_single_processing(self,
                                   save_mode: bool = False,
                                   verbose : bool = True):
@@ -350,6 +358,15 @@ class Instrument(InstrumentModule):
         star_mask = np.zeros_like(self.data.catalog.nstar, dtype=bool)
         star_mask[temp] = True
 
+        excesses = self.data.catalog.get('hezd_excess_h')
+        if excesses is not None:
+            if not np.isfinite(excesses).all() or (excesses < 0).any():
+                raise ValueError('hezd_excess_h must contain finite nonnegative fractions.')
+            groups = excesses.groupby([self.data.catalog.nstar, self.data.catalog.nuniverse])
+            if (groups.nunique() > 1).any():
+                raise ValueError('Planets in one system must share hezd_excess_h.')
+            active_stars = set(self.data.catalog.loc[excesses > 0, 'nstar'])
+
         # iterate over all stars to calculate noise specific to stars
         for i, n in enumerate(tqdm(np.where(star_mask)[0], disable=not verbose)):
             # if i == 10:
@@ -389,6 +406,10 @@ class Instrument(InstrumentModule):
             else:
                 noise_bg_universe = noise_bg_list_universe
 
+            reference_rate = 0.0
+            if excesses is not None and nstar in active_stars:
+                reference_rate = self._hezd_rate(n, 0.01)
+
             # iterate throgh all universes
             universes = np.unique(self.data.catalog.nuniverse[self.data.catalog.nstar == nstar])
             for nuniverse in universes:
@@ -398,7 +419,8 @@ class Instrument(InstrumentModule):
                 noise_bg_universe_temp = (noise_bg_universe * self.data.catalog.z.iloc[n_u]
                                       / self.data.catalog.z.iloc[n])
 
-                noise_bg = ((noise_bg_star + noise_bg_universe_temp)
+                hot_dust = 0.0 if excesses is None else reference_rate * (excesses.iloc[n_u] / 0.01)
+                noise_bg = ((noise_bg_star + noise_bg_universe_temp + hot_dust)
                         * integration_time * self.data.inst['eff_tot'] * self.data.options.array['num_outputs'])
 
                 # go through all planets for the chosen star
@@ -518,7 +540,9 @@ class Instrument(InstrumentModule):
                      pbar = None,
                      baseline_to_planet: bool = False,
                      baseline: float = None,
-                     safe_mode: bool = False):
+                     safe_mode: bool = False,
+                     hezd_excess: float = 0.0,
+                     hezd_band_um=(1.50, 1.80)):
         """
         Calculate the signal-to-noise ratio per spectral bin of a given spectrum of a single
         planet.
@@ -611,7 +635,8 @@ class Instrument(InstrumentModule):
                                                    angsep=angsep,
                                                    flux_planet_spectrum=flux_planet_spectrum_input,
                                                    integration_time=integration_time,
-                                                   baseline=bl[i])
+                                                   baseline=bl[i], hezd_excess=hezd_excess,
+                                                   hezd_band_um=hezd_band_um)
                 snr_analog[i] = np.sqrt((spec_snr[1]**2).sum())
                 if pbar is not None:
                     pbar.setValue(30+i/20*30)
@@ -631,7 +656,8 @@ class Instrument(InstrumentModule):
                                                    angsep=angsep,
                                                    flux_planet_spectrum=flux_planet_spectrum_input,
                                                    integration_time=integration_time,
-                                                   baseline=bl[i])
+                                                   baseline=bl[i], hezd_excess=hezd_excess,
+                                                   hezd_band_um=hezd_band_um)
                 snr_analog[i] = np.sqrt((spec_snr[1] ** 2).sum())
                 if pbar is not None:
                     pbar.setValue(60+i/20*30)
@@ -717,7 +743,8 @@ class Instrument(InstrumentModule):
         else:
             noise_bg_universe = noise_bg_list_universe
 
-        noise_bg = ((noise_bg_star + noise_bg_universe)
+        hot_dust = self._hezd_rate(None, hezd_excess, hezd_band_um)
+        noise_bg = ((noise_bg_star + noise_bg_universe + hot_dust)
                     * integration_time * self.data.inst['eff_tot'] * self.data.options.array['num_outputs'])
         
         # calculate the thermal noise from the instrument
@@ -787,7 +814,9 @@ class Instrument(InstrumentModule):
                    angsep: float,  # in arcsec
                    flux_planet_spectrum: list,  # in ph m-3 s-1 over m
                    integration_time: float,  # in s
-                   phi_n: int = 360):
+                   phi_n: int = 360,
+                   hezd_excess: float = 0.0,
+                   hezd_band_um=(1.50, 1.80)):
         """
         Calculate the signal-to-noise ratio per spectral bin of a given spectrum of a single
         planet.
@@ -931,7 +960,8 @@ class Instrument(InstrumentModule):
         else:
             noise_bg_universe = noise_bg_list_star
 
-        noise_bg = ((noise_bg_star + noise_bg_universe)
+        hot_dust = self._hezd_rate(None, hezd_excess, hezd_band_um)
+        noise_bg = ((noise_bg_star + noise_bg_universe + hot_dust)
                     * integration_time / phi_n * self.data.inst['eff_tot'] * self.data.options.array['num_outputs'])
 
         noise = (noise_bg[:, np.newaxis] + noise_planet)

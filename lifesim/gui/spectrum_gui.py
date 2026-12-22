@@ -58,6 +58,9 @@ class Frame(QDialog):
         self.bus.add_module(module=ez)
 
         self.bus.connect(('life', 'transm'))
+        self.bus.add_module(ls.PhotonNoiseHEZD(name='hezd'))
+        self.bus.connect(('life', 'hezd'))
+        self.bus.connect(('hezd', 'transm'))
         self.bus.connect(('sl', 'transm'))
 
         # LIFEsim simulator setup

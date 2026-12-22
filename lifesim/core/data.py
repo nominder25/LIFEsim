@@ -140,8 +140,10 @@ class Data(object):
             # Ppop while the first line (i = 0) contains the column names
             # of the old Ppop.
 
-            tempLine = table_lines[1].split('\t')
+            tempLine = table_lines[1].rstrip('\r\n').split('\t')
 
+            excess_col = tempLine.index('hezd_excess_h') if 'hezd_excess_h' in tempLine else None
+            hot_excess = []
             get_name = ('name' in tempLine)
 
             col_nuniverse = np.where(np.array(tempLine) == 'Nuniverse')[0][0]
@@ -183,6 +185,8 @@ class Data(object):
                     sys.stdout.flush()
 
                 tempLine = line.split('\t')
+                if excess_col is not None:
+                    hot_excess.append(float(tempLine[excess_col]))
                 nuniverse += [int(tempLine[col_nuniverse])]
                 radius_p += [float(tempLine[col_radius_p])]  # Rearth
                 p_orb += [float(tempLine[col_p_orb])]  # d
@@ -247,6 +251,8 @@ class Data(object):
             self.catalog['fp'] = np.array(fp)
             self.catalog['temp_p'] = np.array(temp_p)
             self.catalog['nstar'] = np.array(nstar)
+            if excess_col is not None:
+                self.catalog['hezd_excess_h'] = hot_excess
             self.catalog['radius_s'] = np.array(radius_s)
             self.catalog['mass_s'] = np.array(mass_s)
             self.catalog['temp_s'] = np.array(temp_s)
@@ -332,6 +338,8 @@ class Data(object):
                                              'lat': hdu[1].data.lat.astype(float),
                                              'lon': hdu[1].data.lon.astype(float),
                                              'name_s': pd.Series(['None']*hdu[1].data.shape[0], dtype=pd.StringDtype())})
+            if 'hezd_excess_h' in [name.lower() for name in hdu[1].columns.names]:
+                self.catalog['hezd_excess_h'] = hdu[1].data['hezd_excess_h'].astype(float)
             hdu.close()
 
         # create mask returning only unique stars

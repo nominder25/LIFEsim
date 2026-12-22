@@ -48,6 +48,9 @@ bus.add_module(star)
 # connect all modules
 bus.connect(('inst', 'transm'))
 bus.connect(('inst', 'exo'))
+bus.add_module(lifesim.PhotonNoiseHEZD(name='hezd'))
+bus.connect(('inst', 'hezd'))
+bus.connect(('hezd', 'transm'))
 bus.connect(('inst', 'local'))
 bus.connect(('inst', 'star'))
 

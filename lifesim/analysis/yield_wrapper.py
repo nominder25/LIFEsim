@@ -113,6 +113,9 @@ class ScienceYield:
         # connect all modules
         bus.connect(('inst', 'transm'))
         bus.connect(('inst', 'exo'))
+        bus.add_module(lifesim.PhotonNoiseHEZD(name='hezd'))
+        bus.connect(('inst', 'hezd'))
+        bus.connect(('hezd', 'transm'))
         bus.connect(('inst', 'local'))
         bus.connect(('inst', 'star'))
 
@@ -1034,6 +1037,9 @@ class ScienceYield:
         # connect all modules
         bus.connect(('inst', 'transm'))
         bus.connect(('inst', 'exo'))
+        bus.add_module(lifesim.PhotonNoiseHEZD(name='hezd'))
+        bus.connect(('inst', 'hezd'))
+        bus.connect(('hezd', 'transm'))
         bus.connect(('inst', 'local'))
         bus.connect(('inst', 'star'))
         bus.connect(('inst', 'mirror'))
@@ -1347,7 +1353,8 @@ def merge_runs(mapping_csv: str,
             # find the maximum of nstar in cat1 and offset cat2's nstar accordingly
             if 'nstar' in cat1.columns and 'nstar' in cat2.columns:
                 max_nstar1 = cat1['nstar'].max()
-                cat2['nstar'] = cat2['nstar'] + max_nstar1
+                offset = max_nstar1 + max(0, 1 - cat2['nstar'].min())
+                cat2['nstar'] = cat2['nstar'] + offset
 
             merged = pd.concat([cat1, cat2], ignore_index=True, sort=False)
 
