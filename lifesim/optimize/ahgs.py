@@ -259,27 +259,21 @@ class AhgsModule(SlopeModule):
             if iter_count % 200 == 0:
                 print('\r' + status_string(), end='')
 
-            if any([
-                ((self.data.optm['exp_detected_uni'][exp][1, :]
-                 > opt['experiments'][exp]['sample_size']).sum() >
-                (opt['opt_limit_factor']
-                        * self._num_universe)) and not self.data.optm['hit_limit'][exp]
-                for exp in self.data.optm['exp_detected_uni']]):
-                over_limit_experiments = [
-                    exp for exp in self.data.optm['exp_detected_uni']
-                    if
-                    (self.data.optm['exp_detected_uni'][exp][1, :]
-                     > opt['experiments'][exp]['sample_size']).sum() >
-                    (opt['opt_limit_factor']
-                            * self._num_universe)
-                    and not self.data.optm['hit_limit'][exp]
-                ]
+            # Each experiment has its own success fraction across universes.
+            hit_limit = self.data.optm['hit_limit']
+            newly_completed = []
+            for exp, detections in self.data.optm['exp_detected_uni'].items():
+                if hit_limit[exp]:
+                    continue
+                reached = detections[1] >= opt['experiments'][exp]['sample_size']
+                if reached.mean() >= opt['opt_limit_factor']:
+                    hit_limit[exp] = True
+                    newly_completed.append(exp)
 
-                for exp in over_limit_experiments:
-                    self.data.optm['hit_limit'][exp] = True
-                    self._is_interesting[:] = False
-                    for exp_interesting in [e for e, hit in self.data.optm['hit_limit'].items() if not hit]:
-                        j = self._exp_names.index(exp_interesting)
+            if newly_completed:
+                self._is_interesting[:] = False
+                for j, exp in enumerate(self._exp_names):
+                    if not hit_limit[exp]:
                         self._is_interesting |= self._exp_matrix[:, j]
 
                 if self._is_interesting.sum() == 0:
@@ -288,12 +282,11 @@ class AhgsModule(SlopeModule):
                     self._is_interesting = self._habitable.astype(bool).copy()
 
                 else:
-                    print('\nCompleted experiments: ' + ', '.join(over_limit_experiments)
+                    print('\nCompleted experiments: ' + ', '.join(newly_completed)
                           + ', RECOUNTING -------------------')
 
-                # fill the observation time array
-                if len(over_limit_experiments) > 1:
-                    observation_queue = self.reset_queue(stars, maximum_occurrence)
+                # Even one completed experiment can change priorities for every star.
+                observation_queue = self.reset_queue(stars, maximum_occurrence)
 
             if opt['opt_limit'] == 'time':
                 run_bool = self.tot_time < obs_time
